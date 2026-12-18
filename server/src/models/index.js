@@ -1,0 +1,16 @@
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+const {Schema,model}=mongoose;
+const userSchema=new Schema({name:{type:String,required:true,trim:true},email:{type:String,required:true,unique:true,lowercase:true,trim:true,index:true},passwordHash:{type:String,required:true},role:{type:String,enum:['customer','agent','admin'],default:'customer'},department:{type:String,default:'General Support'},isActive:{type:Boolean,default:true},availability:{type:String,enum:['available','busy','offline'],default:'available'}},{timestamps:true});
+userSchema.methods.comparePassword=function(p){return bcrypt.compare(p,this.passwordHash)};
+export const User=model('User',userSchema);
+const ticketSchema=new Schema({ticketId:{type:String,unique:true,index:true},title:{type:String,required:true,trim:true,maxlength:140},description:{type:String,required:true,maxlength:10000},customer:{type:Schema.Types.ObjectId,ref:'User',required:true,index:true},assignedAgent:{type:Schema.Types.ObjectId,ref:'User',default:null,index:true},category:{type:String,enum:['Payment Issues','Technical Issues','Account Issues','Delivery Issues','Product Issues','Refund Requests','General Enquiries'],default:'General Enquiries',index:true},priority:{type:String,enum:['Low','Medium','High','Critical'],default:'Medium',index:true},predictedPriority:String,department:{type:String,default:'General Support'},status:{type:String,enum:['Open','Assigned','In Progress','Waiting for Customer','Resolved','Closed'],default:'Open',index:true},attachments:[{originalName:String,filename:String,mimetype:String,size:Number}],aiClassification:{category:String,priority:String,department:String,keywords:[String],method:String},resolvedAt:Date},{timestamps:true});
+ticketSchema.pre('validate',function(next){if(!this.ticketId)this.ticketId='RIQ-'+Date.now().toString(36).toUpperCase()+'-'+Math.random().toString(36).slice(2,6).toUpperCase();next()});
+export const Ticket=model('Ticket',ticketSchema);
+const messageSchema=new Schema({ticket:{type:Schema.Types.ObjectId,ref:'Ticket',required:true,index:true},sender:{type:Schema.Types.ObjectId,ref:'User',required:true},content:{type:String,required:true,maxlength:5000},messageType:{type:String,enum:['Public','Internal'],default:'Public'}},{timestamps:true});
+export const Message=model('Message',messageSchema);
+const notificationSchema=new Schema({recipient:{type:Schema.Types.ObjectId,ref:'User',required:true,index:true},title:String,message:String,relatedTicket:{type:Schema.Types.ObjectId,ref:'Ticket'},isRead:{type:Boolean,default:false}},{timestamps:true});
+export const Notification=model('Notification',notificationSchema);
+const activitySchema=new Schema({ticket:{type:Schema.Types.ObjectId,ref:'Ticket',index:true},performedBy:{type:Schema.Types.ObjectId,ref:'User'},action:String,previousValue:Schema.Types.Mixed,newValue:Schema.Types.Mixed},{timestamps:true});
+export const ActivityLog=model('ActivityLog',activitySchema);
+export const Department=model('Department',new Schema({name:{type:String,unique:true},description:String,isActive:{type:Boolean,default:true}},{timestamps:true}));

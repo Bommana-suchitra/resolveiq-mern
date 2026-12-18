@@ -1,0 +1,5 @@
+import 'dotenv/config';import http from 'http';import {Server} from 'socket.io';import app from './app.js';import {connectDB} from './config/db.js';import jwt from 'jsonwebtoken';import {User} from './models/index.js';
+const port=process.env.PORT||5000;const server=http.createServer(app);const io=new Server(server,{cors:{origin:process.env.CLIENT_URL?.split(',')||'http://localhost:5173'}});
+io.use(async(socket,next)=>{try{const token=socket.handshake.auth?.token;if(!token)return next(new Error('Authentication required'));const payload=jwt.verify(token,process.env.JWT_SECRET);socket.user=await User.findById(payload.id).select('_id role');if(!socket.user)return next(new Error('Unauthorized'));next()}catch(e){next(new Error('Unauthorized'))}});
+io.on('connection',socket=>{socket.on('join-ticket',async ticketId=>{socket.join(`ticket:${ticketId}`)});});
+connectDB().then(()=>server.listen(port,()=>console.log(`ResolveIQ API listening on ${port}`))).catch(e=>{console.error('Startup failed:',e.message);process.exit(1)});
